@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sleepy Sheep</title>
+
+<style>
+
+body{
+    margin:0;
+    background:black;
+    overflow:hidden;
+    font-family:monospace;
+    color:white;
+    text-align:center;
+}
+
+h1{
+    margin:10px;
+    font-size:42px;
+    letter-spacing:4px;
+}
+
+canvas{
+    display:block;
+    margin:auto;
+    border:4px solid white;
+    background:black;
+    image-rendering:pixelated;
+}
+
+#ui{
+    width:960px;
+    margin:auto;
+}
+
+.bar{
+    width:100%;
+    height:20px;
+    border:3px solid white;
+    background:#111;
+    margin-top:10px;
+}
+
+.fill{
+    height:100%;
+    width:0%;
+}
+
+#sleepFill{
+    background:white;
+}
+
+#stressFill{
+    background:gray;
+}
+
+#healthFill{
+    background:#777;
+}
+
+#tip{
+    margin-top:10px;
+    font-size:18px;
+    color:#ccc;
+}
+
+</style>
+</head>
+<body>
+
+<h1>SLEEPY SHEEP</h1>
+
+<div id="ui">
+
+<div>SLEEP</div>
+<div class="bar">
+<div id="sleepFill" class="fill"></div>
+</div>
+
+<div>STRESS</div>
+<div class="bar">
+<div id="stressFill" class="fill"></div>
+</div>
+
+<div>HEALTH</div>
+<div class="bar">
+<div id="healthFill" class="fill"></div>
+</div>
+
+<div id="tip"></div>
+
+</div>
+
+<canvas id="game" width="960" height="540"></canvas>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+ctx.imageSmoothingEnabled = false;
+
+function loadImage(src){
+
+    const img = new Image();
+    img.src = src;
+    return img;
+}
+
+const sheepImg = loadImage("sheep.png");
+const fenceImg = loadImage("fence.png");
+const alarmImg = loadImage("alarm.png");
+const phoneImg = loadImage("phone.png");
+const pillowImg = loadImage("pillow.png");
+const moonImg = loadImage("moon.png");
+const backgroundImg = loadImage("background.png");
+
+const tips = [
+
+"Sleep helps memory.",
+"Good sleep lowers stress.",
+"Sleep improves physical recovery.",
+"Poor sleep increases anxiety.",
+"Sleep improves focus.",
+"Rest helps mental health."
+
+];
+
+setInterval(()=>{
+
+    document.getElementById("tip").innerText =
+    tips[Math.floor(Math.random()*tips.length)];
+
+},4000);
+
+let stars = [];
+
+for(let i=0;i<80;i++){
+
+    stars.push({
+
+        x:Math.random()*960,
+        y:Math.random()*540,
+        s:Math.random()*3
+    });
+}
+
+let sheep = {
+
+    x:120,
+    y:330,
+    w:64,
+    h:64,
+    vy:0,
+    jumping:false
+};
+
+let gravity = 0.55;
+
+let score = 0;
+let level = 1;
+
+let sleep = 0;
+let stress = 0;
+let health = 100;
+
+let gameOver = false;
+let win = false;
+
+let dreamMode = false;
+
+let screenShake = 0;
+
+let sheepJumpPower = -15;
+
+let maxObjects = 1;
+
+let objects = [];
+
+function randomType(){
+
+    const types = [
+        "fence",
+        "alarm",
+        "phone",
+        "pillow"
+    ];
+
+    return types[Math.floor(Math.random()*types.length)];
+}
+
+function spawnObject(){
+
+    objects.push({
+
+        x:1100 + Math.random()*500,
+        y:360,
+        w:80,
+        h:80,
+        type:randomType(),
+        float:Math.random()*6
+    });
+}
+
+spawnObject();
+
+addEventListener("keydown", e=>{
+
+    if(e.code === "Space" && !sheep.jumping && !gameOver){
+
+        sheep.vy = sheepJumpPower;
+        sheep.jumping = true;
+    }
+
+    if(e.code === "KeyR" && gameOver){
+
+        location.reload();
+    }
+});
+
+function collide(a,b){
+
+    return(
+        a.x < b.x+b.w &&
+        a.x+a.w > b.x &&
+        a.y < b.y+b.h &&
+        a.y+a.h > b.y
+    );
+}
+
+function drawBackground(){
+
+    ctx.fillStyle = "black";
+    ctx.fillRect(0,0,960,540);
+
+    if(backgroundImg.complete){
+
+        ctx.drawImage(
+            backgroundImg,
+            0,
+            0,
+            960,
+            540
+        );
+    }
+
+    ctx.fillStyle = "white";
+
+    for(let star of stars){
+
+        ctx.fillRect(
+            star.x,
+            star.y,
+            star.s,
+            star.s
+        );
+    }
+
+    if(moonImg.complete){
+
+        ctx.drawImage(
+            moonImg,
+            760,
+            40,
+            100,
+            100
+        );
+    }
+}
+
+function drawGround(){
+
+    ctx.fillStyle = "white";
+
+    ctx.fillRect(0,430,960,5);
+}
+
+function drawSheep(){
+
+    let bob = Math.sin(Date.now()*0.01)*2;
+
+    if(sheepImg.complete){
+
+        ctx.drawImage(
+            sheepImg,
+            sheep.x,
+            sheep.y + bob,
+            128,
+            128
+        );
+
+    }else{
+
+        ctx.fillStyle = "white";
+
+        ctx.fillRect(
+            sheep.x,
+            sheep.y,
+            128,
+            128
+        );
+    }
+}
+
+function drawObject(o){
+
+    let y = o.y + Math.sin(Date.now()*0.004 + o.float)*6;
+
+    if(o.type === "fence"){
+
+        if(fenceImg.complete){
+
+            ctx.drawImage(
+                fenceImg,
+                o.x,
+                y - 40,
+                100,
+                160
+            );
+
+        }else{
+
+            ctx.fillStyle = "white";
+            ctx.fillRect(o.x,y,100,160);
+        }
+    }
+
+    if(o.type === "alarm"){
+
+        if(alarmImg.complete){
+
+            ctx.drawImage(
+                alarmImg,
+                o.x,
+                y,
+                120,
+                120
+            );
+
+        }else{
+
+            ctx.fillStyle = "white";
+            ctx.fillRect(o.x,y,100,100);
+        }
+    }
+
+    if(o.type === "phone"){
+
+        if(phoneImg.complete){
+
+            ctx.drawImage(
+                phoneImg,
+                o.x,
+                y,
+                80,
+                100
+            );
+
+        }else{
+
+            ctx.fillStyle = "gray";
+            ctx.fillRect(o.x,y,60,100);
+        }
+    }
+
+    if(o.type === "pillow"){
+
+        if(pillowImg.complete){
+
+            ctx.drawImage(
+                pillowImg,
+                o.x,
+                y,
+                100,
+                80
+            );
+
+        }else{
+
+            ctx.fillStyle = "#ccc";
+            ctx.fillRect(o.x,y,100,60);
+        }
+    }
+}
+
+function update(){
+
+    if(sleep < 30){
+
+        sheepJumpPower = -10;
+
+    }else if(sleep < 60){
+
+        sheepJumpPower = -13;
+
+    }else{
+
+        sheepJumpPower = -16;
+    }
+
+    if(health < 40){
+
+        gravity = 0.8;
+
+    }else{
+
+        gravity = 0.55;
+    }
+
+    sheep.y += sheep.vy;
+
+    sheep.vy += gravity;
+
+    if(sheep.y >= 330){
+
+        sheep.y = 330;
+        sheep.vy = 0;
+        sheep.jumping = false;
+    }
+
+    for(let i=objects.length-1;i>=0;i--){
+
+        let o = objects[i];
+
+        o.x -= 6 + level;
+
+        if(collide(sheep,o)){
+
+            if(o.type === "pillow"){
+
+                sleep += 15;
+                health += 5;
+                stress -= 10;
+            }
+
+            if(o.type === "phone"){
+
+                stress += 15;
+                sleep -= 5;
+                health -= 3;
+            }
+
+            if(o.type === "alarm"){
+
+                stress += 20;
+                sleep -= 10;
+                health -= 5;
+            }
+
+            if(o.type === "fence"){
+
+                stress += 10;
+                health -= 2;
+            }
+
+            if(stress < 0){
+                stress = 0;
+            }
+
+            objects.splice(i,1);
+
+            while(objects.length < maxObjects){
+
+                spawnObject();
+            }
+        }
+
+        if(o.x < -150){
+
+            score++;
+
+            sleep += 1;
+
+            objects.splice(i,1);
+
+            while(objects.length < maxObjects){
+
+                spawnObject();
+            }
+        }
+    }
+
+    level = Math.floor(score / 10) + 1;
+
+   if(score >= 10){
+    maxObjects = 2;
+}
+
+if(score >= 20){
+    maxObjects = 3;
+}
+
+if(score >= 30){
+    maxObjects = 4;
+}
+
+if(score >= 40){
+    maxObjects = 5;
+}
+
+    if(sleep > 100) sleep = 100;
+    if(stress > 100) stress = 100;
+    if(health > 100) health = 100;
+
+    if(sleep < 0) sleep = 0;
+    if(health < 0) health = 0;
+
+    document.getElementById("sleepFill").style.width =
+    sleep + "%";
+
+    document.getElementById("stressFill").style.width =
+    stress + "%";
+
+    document.getElementById("healthFill").style.width =
+    health + "%";
+
+    if(sleep > 70){
+
+        dreamMode = true;
+
+    }else{
+
+        dreamMode = false;
+    }
+
+    if(stress > 70){
+
+        screenShake = 5;
+
+    }else{
+
+        screenShake = 0;
+    }
+
+    if(level >= 10){
+
+        win = true;
+        gameOver = true;
+    }
+
+    if(stress >= 100 || health <= 0){
+
+        gameOver = true;
+    }
+}
+
+function drawHUD(){
+
+    ctx.fillStyle = "white";
+
+    ctx.font = "22px monospace";
+
+    ctx.fillText("SCORE: " + score,20,30);
+    ctx.fillText("LEVEL: " + level,20,60);
+
+    if(dreamMode){
+
+        ctx.fillText("DREAM MODE",360,40);
+    }
+
+    if(sleep < 30){
+
+        ctx.fillText("EXHAUSTED",700,40);
+    }
+}
+
+function gameLoop(){
+
+    ctx.save();
+
+    let shakeX =
+    (Math.random()-0.5) * screenShake;
+
+    let shakeY =
+    (Math.random()-0.5) * screenShake;
+
+    ctx.translate(shakeX,shakeY);
+
+    ctx.clearRect(0,0,960,540);
+
+    drawBackground();
+
+    drawGround();
+
+    update();
+
+    drawSheep();
+
+    for(let o of objects){
+
+        drawObject(o);
+    }
+
+    drawHUD();
+
+    ctx.restore();
+
+    if(!gameOver){
+
+        requestAnimationFrame(gameLoop);
+
+    }else{
+
+        ctx.fillStyle = "white";
+        ctx.font = "50px monospace";
+
+        if(win){
+
+            ctx.fillText("FULLY RESTED",220,220);
+
+        }else if(health <= 0){
+
+            ctx.fillText("EXHAUSTED",280,220);
+
+        }else{
+
+            ctx.fillText("TOO STRESSED",220,220);
+        }
+
+        ctx.font = "24px monospace";
+        ctx.fillText("PRESS R TO RESTART",250,300);
+    }
+}
+
+gameLoop();
+
+</script>
+
+</body>
+</html>
